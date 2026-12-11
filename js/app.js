@@ -79,27 +79,35 @@ class Component extends DCLogic {
       }
     };
     this.presToggle = function(){ var m = !self.state.presMuted; self.setState({ presMuted: m }); if (self.presEl) { self.presEl.muted = m; if (!m) { var p = self.presEl.play(); if (p && p.catch) p.catch(function(){}); } } };
-    var N = { C3:130.81, F3:174.61, G3:196.0, D3:146.83, C5:523.25, D5:587.33, E5:659.25, F5:698.46, G5:783.99 };
+    var N = { C3:130.81, F3:174.61, G3:196.0, D3:146.83, B4:493.88, C5:523.25, D5:587.33, E5:659.25, F5:698.46, Fs5:739.99, G5:783.99, A5:880.0, B5:987.77, C6:1046.5 };
     var mel = function(str){ return str.split(' ').map(function(x){ var p = x.split(':'); return [N[p[0]], parseFloat(p[1])]; }); };
     var L1 = 'E5:1 E5:1 E5:2 E5:1 E5:1 E5:2 E5:1 G5:1 C5:1.5 D5:0.5 E5:4';
     this.MEL = mel(L1 + ' F5:1 F5:1 F5:1.5 F5:0.5 F5:1 E5:1 E5:1 E5:0.5 E5:0.5 E5:1 D5:1 D5:1 E5:1 D5:2 G5:2 ' + L1 + ' F5:1 F5:1 F5:1 F5:1 F5:1 E5:1 E5:1 E5:0.5 E5:0.5 G5:1 G5:1 F5:1 D5:1 C5:4');
     this.BASS = [N.C3, N.C3, N.C3, N.C3, N.F3, N.C3, N.D3, N.G3, N.C3, N.C3, N.C3, N.C3, N.F3, N.C3, N.G3, N.C3];
+    var D1 = 'G5:1.5 F5:0.5 E5:1 D5:1 C5:1 D5:1 E5:1 C5:1 D5:0.5 E5:0.5 F5:0.5 D5:0.5 E5:1.5 D5:0.5 C5:1 B4:1 C5:2';
+    this.SONGS = [
+      { mel: this.MEL, bass: this.BASS },
+      { mel: mel(D1 + ' ' + D1 + ' D5:1.5 E5:0.5 F5:1 D5:1 E5:1.5 F5:0.5 G5:1 D5:1 E5:0.5 Fs5:0.5 G5:1 A5:0.5 B5:0.5 C6:1 B5:1 A5:1 G5:2 G5:1.5 F5:0.5 E5:1 D5:1 C5:1 D5:1 E5:1 C5:1 A5:0.5 A5:0.5 A5:0.5 A5:0.5 G5:1.5 F5:0.5 E5:1 D5:1 C5:2'),
+        bass: [N.C3, N.C3, N.G3, N.C3, N.C3, N.C3, N.G3, N.C3, N.G3, N.C3, N.D3, N.G3, N.C3, N.C3, N.F3, N.C3] }
+    ];
+    this.si = 0;
     this.BEAT = 0.42;
     this.schedule = function(){
       var ctx = self.actx; if (!ctx || ctx.state !== 'running' || !self.state.soundOn) return;
       var horizon = ctx.currentTime + 0.4, B = self.BEAT;
       if (self.nextT == null || self.nextT < ctx.currentTime - 0.2) { self.nextT = ctx.currentTime + 0.08; self.mi = 0; self.beatPos = 0; }
+      var song = self.SONGS[self.si];
       while (self.nextT < horizon) {
-        var n = self.MEL[self.mi], t = self.nextT;
+        var n = song.mel[self.mi], t = self.nextT;
         self.bell(n[0], t, 0.9);
         var startBeat = self.beatPos, endBeat = startBeat + n[1];
         for (var bt = Math.ceil(startBeat); bt < endBeat; bt++) {
           var tb = t + (bt - startBeat) * B;
-          if (bt % 4 === 0) self.bass(self.BASS[Math.floor(bt / 4) % 16], tb, B * 3.6);
+          if (bt % 4 === 0) self.bass(song.bass[Math.floor(bt / 4) % song.bass.length], tb, B * 3.6);
           self.jingle(tb, bt % 2 === 0 ? 0.05 : 0.03);
         }
         self.beatPos = endBeat; self.nextT = t + n[1] * B; self.mi++;
-        if (self.mi >= self.MEL.length) { self.mi = 0; self.beatPos = 0; }
+        if (self.mi >= song.mel.length) { self.mi = 0; self.beatPos = 0; self.si = (self.si + 1) % self.SONGS.length; song = self.SONGS[self.si]; self.nextT += B * 2; }
       }
     };
     this.bass = function(f, t, dur){
